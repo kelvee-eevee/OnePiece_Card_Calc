@@ -207,12 +207,12 @@
 
             <!-- 2. REAL-TIME SCENARIOS -->
             <section>
-                <div class="grid grid-cols-3 gap-2 md:gap-4">
+                <div class="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-4">
                     <!-- Scenario 1 -->
                     <div class="bg-blue-50 rounded-xl p-3 md:p-4 border border-blue-100 flex flex-col justify-between relative overflow-hidden">
                         <div class="relative z-10">
                             <div class="text-[10px] md:text-xs font-bold text-blue-600 mb-1 uppercase tracking-wide" data-i18n="scn1Title">マリガンなし</div>
-                            <div class="text-[10px] md:text-xs text-blue-800/70 mb-2 leading-tight" data-i18n="scn1Desc">初手5枚 (5ルック)</div>
+                            <div class="text-[10px] md:text-xs text-blue-800/70 mb-2 leading-tight" data-i18n="scn1Desc">初手5枚</div>
                             <div class="flex items-baseline gap-0.5">
                                 <span id="probScn1" class="text-xl md:text-2xl font-num font-bold text-blue-700">35.3</span>
                                 <span class="text-[10px] font-bold text-blue-400">%</span>
@@ -223,26 +223,39 @@
                     <div class="bg-purple-50 rounded-xl p-3 md:p-4 border border-purple-100 flex flex-col justify-between relative overflow-hidden">
                         <div class="relative z-10">
                             <div class="text-[10px] md:text-xs font-bold text-purple-600 mb-1 uppercase tracking-wide" data-i18n="scn2Title">マリガンあり</div>
-                            <div class="text-[10px] md:text-xs text-purple-800/70 mb-2 leading-tight" data-i18n="scn2Desc">合計10枚 (10ルック)</div>
+                            <div class="text-[10px] md:text-xs text-purple-800/70 mb-2 leading-tight" data-i18n="scn2Desc">最初の手札に対象がなければ引き直し</div>
                             <div class="flex items-baseline gap-0.5">
-                                <span id="probScn2" class="text-xl md:text-2xl font-num font-bold text-purple-700">60.1</span>
+                                <span id="probScn2" class="text-xl md:text-2xl font-num font-bold text-purple-700">58.1</span>
                                 <span class="text-[10px] font-bold text-purple-400">%</span>
                             </div>
                         </div>
                     </div>
                     <!-- Scenario 3 -->
-                    <div class="bg-green-50 rounded-xl p-3 md:p-4 border border-green-100 flex flex-col justify-between relative overflow-hidden">
-                        <div class="relative z-10">
-                            <div class="text-[10px] md:text-xs font-bold text-green-600 mb-1 uppercase tracking-wide" data-i18n="scn3Title">4ターン目</div>
-                            <div class="text-[10px] md:text-xs text-green-800/70 mb-2 leading-tight" data-i18n="scn3Desc">合計15枚 (15ルック)</div>
-                            <div class="flex items-baseline gap-0.5">
-                                <span id="probScn3" class="text-xl md:text-2xl font-num font-bold text-green-700">76.7</span>
-                                <span class="text-[10px] font-bold text-green-400">%</span>
+                    <div class="col-span-2 md:col-span-1 bg-green-50 rounded-xl p-3 md:p-4 border border-green-100">
+                        <div class="text-[10px] md:text-xs font-bold text-green-800 mb-1 uppercase tracking-wide" data-i18n="scn3Title">4ターン目の通常ドロー後</div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <div class="text-[10px] md:text-xs text-green-900 leading-tight" data-i18n="scn3First">先攻（合計8枚）</div>
+                                <div class="flex items-baseline gap-0.5">
+                                    <span id="probScn3First" class="text-xl md:text-2xl font-num font-bold text-green-700">68.6</span>
+                                    <span class="text-[10px] font-bold text-green-700">%</span>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] md:text-xs text-green-900 leading-tight" data-i18n="scn3Second">後攻（合計9枚）</div>
+                                <div class="flex items-baseline gap-0.5">
+                                    <span id="probScn3Second" class="text-xl md:text-2xl font-num font-bold text-green-700">71.6</span>
+                                    <span class="text-[10px] font-bold text-green-700">%</span>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
-                <p class="text-[10px] text-gray-400 mt-2 text-right" data-i18n="probNote">※1枚以上引ける確率 (単純に山札からN枚引いた場合の確率)</p>
+                <div class="text-xs text-gray-700 mt-3 space-y-1.5 leading-relaxed">
+                    <p data-i18n="probNote">1枚以上引ける確率です。マリガンありでは、対象が初手にあればキープ。なければ5枚すべてをデッキに戻してシャッフルし、1回だけ5枚引き直します。</p>
+                    <p data-i18n="scnTurnNote">4ターン目も同じ引き直し方針です。先攻は最初のターンにドローせず、カード効果やライフからの手札追加は含めません。</p>
+                    <p data-i18n="scnGraphNote">グラフと表（ダッシュボードを含む）は、引き直さずに指定枚数を引く場合の確率です。</p>
+                </div>
             </section>
 
             <!-- 3. GRAPH SECTION (CALCULATOR) -->
@@ -378,6 +391,9 @@
     <script>
         // --- Constants & I18n ---
         const DECK_SIZE = 50;
+        const OPENING_HAND_SIZE = 5;
+        // 初手＋自分の第4ターンの通常ドローまで。先攻は第1ターンを除く。
+        const TURN_FOUR_DRAWS = { first: OPENING_HAND_SIZE + 3, second: OPENING_HAND_SIZE + 4 };
         const MAX_INPUT = 30;
         
         const i18n = {
@@ -390,12 +406,15 @@
                 unitCards: "枚",
                 tapToEdit: "タップして入力",
                 scn1Title: "マリガンなし",
-                scn1Desc: "初手5枚 (5ルック)",
+                scn1Desc: "初手5枚",
                 scn2Title: "マリガンあり",
-                scn2Desc: "合計10枚 (10ルック)",
-                scn3Title: "4ターン目",
-                scn3Desc: "合計15枚 (15ルック)",
-                probNote: "※1枚以上引ける確率 (単純に山札からN枚引いた場合の確率)",
+                scn2Desc: "最初の手札に対象がなければ引き直し",
+                scn3Title: "4ターン目の通常ドロー後",
+                scn3First: "先攻（合計8枚）",
+                scn3Second: "後攻（合計9枚）",
+                probNote: "1枚以上引ける確率です。マリガンありでは、対象が初手にあればキープ。なければ5枚すべてをデッキに戻してシャッフルし、1回だけ5枚引き直します。",
+                scnTurnNote: "4ターン目も同じ引き直し方針です。先攻は最初のターンにドローせず、カード効果やライフからの手札追加は含めません。",
+                scnGraphNote: "グラフと表（ダッシュボードを含む）は、引き直さずに指定枚数を引く場合の確率です。",
                 step2GraphTitle: "Step 2: 確率推移グラフ",
                 step3Title: "Step 3: 詳細確率表 (M × L)",
                 tableAxis: "縦: 引く枚数 / 横: 引けた枚数",
@@ -432,12 +451,15 @@
                 unitCards: "cards",
                 tapToEdit: "Tap to edit",
                 scn1Title: "No Mulligan",
-                scn1Desc: "Opening Hand (5 cards)",
+                scn1Desc: "5-card opening hand",
                 scn2Title: "With Mulligan",
-                scn2Desc: "Total 10 cards",
-                scn3Title: "Turn 4",
-                scn3Desc: "Total 15 cards",
-                probNote: "*Prob. of drawing at least 1 card from a 50-card deck.",
+                scn2Desc: "Redraw if the first hand misses",
+                scn3Title: "After the turn 4 draw",
+                scn3First: "Going first (8 total)",
+                scn3Second: "Going second (9 total)",
+                probNote: "Chance to find at least one target. With a mulligan, keep any opening hand with a target. Otherwise, shuffle all five cards back into the deck and draw five once more.",
+                scnTurnNote: "The turn 4 results use the same keep rule. The first player skips their first draw. Cards gained from effects or Life are not counted.",
+                scnGraphNote: "The graphs and tables, including the dashboard, use draws without a mulligan.",
                 step2GraphTitle: "Step 2: Probability Graph",
                 step3Title: "Step 3: Probability Matrix (M × L)",
                 tableAxis: "Rows: Drawn (M) / Cols: Hit (L)",
@@ -491,7 +513,8 @@
         const maxDrawsRadios = document.getElementsByName('maxDraws');
         const probScn1 = document.getElementById('probScn1');
         const probScn2 = document.getElementById('probScn2');
-        const probScn3 = document.getElementById('probScn3');
+        const probScn3First = document.getElementById('probScn3First');
+        const probScn3Second = document.getElementById('probScn3Second');
         const calcChartCtx = document.getElementById('probabilityChart').getContext('2d');
         let calcChartInstance = null;
 
@@ -542,6 +565,13 @@
             if (draws > (N - targetCount)) return 100.0;
             const probZero = hypergeom(N, targetCount, draws, 0);
             return (1 - probZero) * 100;
+        }
+
+        // 対象を1枚見つければ成功。初手を外した場合だけ50枚に戻して独立に引き直す。
+        function getProbAtLeastOneWithMulligan(deckSize, targetCount, totalDraws) {
+            const missFirstHand = hypergeom(deckSize, targetCount, OPENING_HAND_SIZE, 0);
+            const missAfterRedraw = hypergeom(deckSize, targetCount, totalDraws, 0);
+            return (1 - missFirstHand * missAfterRedraw) * 100;
         }
 
         // --- Logic: Language Switcher ---
@@ -652,12 +682,10 @@
         }
 
         function updateScenarios(targetCount) {
-            const p5 = getProbAtLeastOne(DECK_SIZE, targetCount, 5);
-            const p10 = getProbAtLeastOne(DECK_SIZE, targetCount, 10);
-            const p15 = getProbAtLeastOne(DECK_SIZE, targetCount, 15);
-            probScn1.textContent = p5.toFixed(1);
-            probScn2.textContent = p10.toFixed(1);
-            probScn3.textContent = p15.toFixed(1);
+            probScn1.textContent = getProbAtLeastOne(DECK_SIZE, targetCount, OPENING_HAND_SIZE).toFixed(1);
+            probScn2.textContent = getProbAtLeastOneWithMulligan(DECK_SIZE, targetCount, OPENING_HAND_SIZE).toFixed(1);
+            probScn3First.textContent = getProbAtLeastOneWithMulligan(DECK_SIZE, targetCount, TURN_FOUR_DRAWS.first).toFixed(1);
+            probScn3Second.textContent = getProbAtLeastOneWithMulligan(DECK_SIZE, targetCount, TURN_FOUR_DRAWS.second).toFixed(1);
         }
 
         // Chart Logic for v1
