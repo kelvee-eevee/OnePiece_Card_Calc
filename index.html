@@ -26,6 +26,7 @@
         .font-num {
             font-family: 'Inter', sans-serif;
         }
+        #probabilityChart, #dashboardChart { display: block; max-width: 100%; }
         /* Custom Range Slider */
         input[type=range] {
             -webkit-appearance: none;
@@ -172,35 +173,33 @@
                             <label class="block text-xs font-bold text-red-600 uppercase tracking-wider mb-1">
                                 Step 1
                             </label>
-                            <h2 class="text-xl font-bold text-gray-900" data-i18n="step1Title">デッキへの投入枚数 (N)</h2>
+                            <h2 id="target-count-heading" class="text-xl font-bold text-gray-900" data-i18n="step1Title">デッキへの投入枚数 (N)</h2>
                         </div>
                         
-                        <!-- Interactive Number Display -->
-                        <div class="relative group cursor-pointer" id="inputContainer">
-                            <div class="flex items-baseline gap-1">
-                                <span id="targetCountDisplay" class="text-5xl font-num font-bold text-gray-900 tracking-tighter group-hover:text-red-600 transition-colors">4</span>
-                                <span class="text-lg font-medium text-gray-400" data-i18n="unitCards">枚</span>
-                            </div>
-                            <input type="number" id="targetCountDirectInput" min="1" max="30" 
-                                class="hidden absolute top-0 right-0 w-32 text-5xl font-num font-bold text-red-600 bg-white text-right outline-none border-b-2 border-red-600 z-10 p-0 m-0">
-                            <div class="absolute top-full right-0 mt-1 opacity-0 group-hover:opacity-100 transition-opacity text-[10px] text-gray-400 whitespace-nowrap pointer-events-none" data-i18n="tapToEdit">
-                                タップして入力
-                            </div>
+                        <div class="flex items-baseline gap-1">
+                            <input id="targetCountDirectInput" type="number" min="0" max="50" step="1" value="4" required inputmode="numeric"
+                                aria-labelledby="target-count-heading" aria-describedby="targetCountHelp targetCountError"
+                                class="w-20 rounded-md border border-gray-400 bg-white px-2 py-1 text-center text-3xl font-num font-bold text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600">
+                            <span class="text-sm font-medium text-gray-600" data-i18n="unitCards">枚</span>
                         </div>
                     </div>
+                    <p id="targetCountHelp" class="text-xs text-gray-700 mt-2" data-i18n="targetCountHelp">対象カードの合計を0〜50の整数で指定します。</p>
+                    <p id="targetCountError" role="status" class="text-sm font-medium text-red-800 mt-2" hidden></p>
 
                     <!-- Slider -->
                     <div class="relative h-10 flex items-center px-1">
-                        <input type="range" id="targetCountSlider" min="1" max="30" value="4" step="1" class="z-10">
+                        <input type="range" id="targetCountSlider" min="0" max="50" value="4" step="1" aria-labelledby="target-count-heading" class="z-10">
                         <div class="absolute left-1 right-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
                             <div id="sliderProgress" class="h-full bg-red-500 w-[13%]"></div>
                         </div>
                     </div>
                     <div class="flex justify-between text-xs font-num font-medium text-gray-400 px-1">
-                        <span>1</span>
+                        <span>0</span>
                         <span>10</span>
                         <span>20</span>
                         <span>30</span>
+                        <span>40</span>
+                        <span>50</span>
                     </div>
                 </div>
             </section>
@@ -394,7 +393,7 @@
         const OPENING_HAND_SIZE = 5;
         // 初手＋自分の第4ターンの通常ドローまで。先攻は第1ターンを除く。
         const TURN_FOUR_DRAWS = { first: OPENING_HAND_SIZE + 3, second: OPENING_HAND_SIZE + 4 };
-        const MAX_INPUT = 30;
+        const MAX_INPUT = DECK_SIZE;
         
         const i18n = {
             ja: {
@@ -404,7 +403,8 @@
                 // View 1
                 step1Title: "デッキへの投入枚数 (N)",
                 unitCards: "枚",
-                tapToEdit: "タップして入力",
+                targetCountHelp: "対象カードの合計を0〜50の整数で指定します。",
+                targetCountError: "0〜50の整数を入力してください。表示は直前の{N}枚の結果です。",
                 scn1Title: "マリガンなし",
                 scn1Desc: "初手5枚",
                 scn2Title: "マリガンあり",
@@ -449,7 +449,8 @@
                 // View 1
                 step1Title: "Cards in Deck (N)",
                 unitCards: "cards",
-                tapToEdit: "Tap to edit",
+                targetCountHelp: "Enter a whole number from 0 to 50 for the total number of target cards.",
+                targetCountError: "Enter a whole number from 0 to 50. Results still show the previous count ({N}).",
                 scn1Title: "No Mulligan",
                 scn1Desc: "5-card opening hand",
                 scn2Title: "With Mulligan",
@@ -504,9 +505,8 @@
         // View 1: Calculator
         const targetCountSlider = document.getElementById('targetCountSlider');
         const sliderProgress = document.getElementById('sliderProgress');
-        const targetCountDisplay = document.getElementById('targetCountDisplay');
         const targetCountDirectInput = document.getElementById('targetCountDirectInput');
-        const inputContainer = document.getElementById('inputContainer');
+        const targetCountError = document.getElementById('targetCountError');
         const probTable = document.getElementById('probTable');
         const modeExactlyBtn = document.getElementById('modeExactly');
         const modeAtLeastBtn = document.getElementById('modeAtLeast');
@@ -554,10 +554,15 @@
             const waysToChooseMisses = combinationBigInt(N - K, n - k);
             const totalWays = combinationBigInt(N, n);
             if (totalWays === 0n) return 0;
-            const PRECISION = 1000000000000n; 
+            // C(50, 25) is below Number.MAX_SAFE_INTEGER; convert only after exact counting.
             const numerator = waysToChooseHits * waysToChooseMisses;
-            const resultBigInt = (numerator * PRECISION) / totalWays;
-            return Number(resultBigInt) / Number(PRECISION);
+            return Number(numerator) / Number(totalWays);
+        }
+
+        function formatProbability(percentage) {
+            if (percentage > 0 && percentage < 0.1) return '<0.1';
+            if (percentage < 100 && percentage > 99.9) return '>99.9';
+            return percentage.toFixed(1);
         }
 
         function getProbAtLeastOne(N, targetCount, draws) {
@@ -576,6 +581,7 @@
 
         // --- Logic: Language Switcher ---
         function updateLanguage() {
+            document.documentElement.lang = currentLang;
             const t = i18n[currentLang];
             document.querySelectorAll('[data-i18n]').forEach(el => {
                 const key = el.getAttribute('data-i18n');
@@ -593,6 +599,7 @@
                 langIndicator.classList.remove('text-red-700');
             }
             // Update both views
+            updateTargetFeedback();
             updateCalculatorView();
             updateDashboardView();
         }
@@ -658,16 +665,15 @@
         function calculateProb(N, targetCount, draws, hits, mode) {
             const actualTargets = Math.min(targetCount, N);
             if (hits > draws) return 0;
-            if (mode === 'exactly') {
-                return hypergeom(N, actualTargets, draws, hits) * 100;
-            } else {
-                let sumProb = 0;
-                const maxPossibleHits = Math.min(draws, actualTargets);
-                for (let k = hits; k <= maxPossibleHits; k++) {
-                    sumProb += hypergeom(N, actualTargets, draws, k);
-                }
-                return sumProb * 100;
+            if (mode === 'exactly') return hypergeom(N, actualTargets, draws, hits) * 100;
+            const totalWays = combinationBigInt(N, draws);
+            if (totalWays === 0n) return 0;
+            let hitWays = 0n;
+            const maxHits = Math.min(draws, actualTargets);
+            for (let k = hits; k <= maxHits; k++) {
+                hitWays += combinationBigInt(actualTargets, k) * combinationBigInt(N - actualTargets, draws - k);
             }
+            return Number(hitWays) / Number(totalWays) * 100;
         }
 
         // UI Logic for v1
@@ -682,14 +688,15 @@
         }
 
         function updateScenarios(targetCount) {
-            probScn1.textContent = getProbAtLeastOne(DECK_SIZE, targetCount, OPENING_HAND_SIZE).toFixed(1);
-            probScn2.textContent = getProbAtLeastOneWithMulligan(DECK_SIZE, targetCount, OPENING_HAND_SIZE).toFixed(1);
-            probScn3First.textContent = getProbAtLeastOneWithMulligan(DECK_SIZE, targetCount, TURN_FOUR_DRAWS.first).toFixed(1);
-            probScn3Second.textContent = getProbAtLeastOneWithMulligan(DECK_SIZE, targetCount, TURN_FOUR_DRAWS.second).toFixed(1);
+            probScn1.textContent = formatProbability(getProbAtLeastOne(DECK_SIZE, targetCount, OPENING_HAND_SIZE));
+            probScn2.textContent = formatProbability(getProbAtLeastOneWithMulligan(DECK_SIZE, targetCount, OPENING_HAND_SIZE));
+            probScn3First.textContent = formatProbability(getProbAtLeastOneWithMulligan(DECK_SIZE, targetCount, TURN_FOUR_DRAWS.first));
+            probScn3Second.textContent = formatProbability(getProbAtLeastOneWithMulligan(DECK_SIZE, targetCount, TURN_FOUR_DRAWS.second));
         }
 
         // Chart Logic for v1
         function initCalculatorChart() {
+            if (typeof Chart !== 'function' || !calcChartCtx) return;
             calcChartInstance = new Chart(calcChartCtx, {
                 type: 'line', data: { labels: [], datasets: [] },
                 options: {
@@ -710,7 +717,7 @@
             const t = i18n[currentLang];
             const suffix = calculationMode === 'atLeast' ? t.chartLabelLAtLeast : t.chartLabelL;
             for (let l = 1; l <= linesToShow; l++) {
-                if (l > targetCount) continue;
+                if (l > Math.max(1, targetCount)) continue;
                 const dataPoints = labels.map(m => calculateProb(DECK_SIZE, targetCount, m, l, calculationMode));
                 datasets.push({ label: `${l}${suffix}`, data: dataPoints, borderColor: colors[l-1].border, borderWidth: 2, fill: false });
             }
@@ -721,17 +728,15 @@
 
         // Main Update Function for v1
         function updateCalculatorView() {
-            const targetCount = parseInt(targetCountSlider.value);
+            const targetCount = targetCountSlider.valueAsNumber;
             let maxDraws = 20;
             for(const radio of maxDrawsRadios) { if(radio.checked) maxDraws = parseInt(radio.value); }
-            const progressPercent = ((targetCount - 1) / (MAX_INPUT - 1)) * 100;
-            sliderProgress.style.width = `${Math.min(progressPercent, 100)}%`;
-            targetCountDisplay.textContent = targetCount;
-            targetCountDirectInput.value = targetCount;
+            const progressPercent = (targetCount / MAX_INPUT) * 100;
+            sliderProgress.style.width = `${progressPercent}%`;
             updateScenarios(targetCount);
             if (calcChartInstance) updateCalculatorChart(targetCount, maxDraws); // Only update if initialized
             const actualTargets = Math.min(targetCount, DECK_SIZE);
-            const displayMaxHits = Math.min(actualTargets, 8); 
+            const displayMaxHits = Math.max(1, Math.min(actualTargets, 8)); 
             probTable.innerHTML = '';
             const thead = document.createElement('thead');
             const headerRow = document.createElement('tr');
@@ -757,11 +762,7 @@
                 for (let l = 1; l <= displayMaxHits; l++) {
                     const td = document.createElement('td');
                     const probPercent = calculateProb(DECK_SIZE, targetCount, m, l, calculationMode);
-                    let percentDisplay;
-                    if (probPercent === 0) percentDisplay = '-';
-                    else if (probPercent < 0.1) percentDisplay = '<0.1';
-                    else if (probPercent > 99.9 && probPercent < 100) percentDisplay = '>99.9';
-                    else percentDisplay = probPercent.toFixed(1);
+                    const percentDisplay = formatProbability(probPercent);
                     let borderClass = '';
                     if (calculationMode === 'atLeast' && l === 1 && (m === 5 || m === 10 || m === 15)) {
                         borderClass = 'ring-2 ring-blue-400 z-20 rounded relative';
@@ -775,25 +776,31 @@
             probTable.appendChild(tbody);
         }
 
-        // Direct Input Logic for v1
-        function enableDirectInput() {
-            targetCountDisplay.classList.add('hidden');
-            targetCountDirectInput.classList.remove('hidden');
-            targetCountDirectInput.focus();
-            targetCountDirectInput.select();
+        function updateTargetFeedback() {
+            const valid = targetCountDirectInput.checkValidity();
+            targetCountDirectInput.setAttribute('aria-invalid', String(!valid));
+            targetCountError.hidden = valid;
+            targetCountError.textContent = valid ? '' :
+                i18n[currentLang].targetCountError.replace('{N}', targetCountSlider.value);
+            return valid;
         }
-        function commitDirectInput() {
-            let val = parseInt(targetCountDirectInput.value);
-            if (isNaN(val)) val = 4;
-            val = Math.max(1, Math.min(val, MAX_INPUT));
-            targetCountSlider.value = val;
-            targetCountDirectInput.classList.add('hidden');
-            targetCountDisplay.classList.remove('hidden');
+
+        function syncTargetFromSlider() {
+            targetCountDirectInput.value = targetCountSlider.value;
+            updateTargetFeedback();
             updateCalculatorView();
         }
-        inputContainer.addEventListener('click', enableDirectInput);
-        targetCountDirectInput.addEventListener('blur', commitDirectInput);
-        targetCountDirectInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') targetCountDirectInput.blur(); });
+
+        function syncTargetFromNumber() {
+            if (!updateTargetFeedback()) return;
+            targetCountSlider.value = targetCountDirectInput.valueAsNumber;
+            updateCalculatorView();
+        }
+
+        targetCountDirectInput.addEventListener('input', syncTargetFromNumber);
+        targetCountDirectInput.addEventListener('keydown', event => {
+            if (event.key === 'Escape') syncTargetFromSlider();
+        });
 
         // Event Listeners for v1
         function setCalcMode(mode) {
@@ -811,7 +818,7 @@
         }
         modeExactlyBtn.addEventListener('click', () => setCalcMode('exactly'));
         modeAtLeastBtn.addEventListener('click', () => setCalcMode('atLeast'));
-        targetCountSlider.addEventListener('input', updateCalculatorView);
+        targetCountSlider.addEventListener('input', syncTargetFromSlider);
         for(const radio of maxDrawsRadios) radio.addEventListener('change', updateCalculatorView);
 
 
@@ -821,6 +828,7 @@
 
         // Chart Logic for v2
         function initDashboardChart() {
+            if (typeof Chart !== 'function' || !dashChartCtx) return;
             dashChartInstance = new Chart(dashChartCtx, {
                 type: 'line', data: { labels: [], datasets: [] },
                 options: {
@@ -846,7 +854,7 @@
             if (!dashChartInstance) initDashboardChart();
             
             const t = i18n[currentLang];
-            const labels = Array.from({ length: MAX_INPUT }, (_, i) => i + 1); // N=1 to 30
+            const labels = Array.from({ length: MAX_INPUT + 1 }, (_, i) => i);
             
             const looks = [
                 { draws: 3, label: t.dashLook3, color: '#F87171' }, // red-400
@@ -855,22 +863,24 @@
                 { draws: 15, label: t.dashLook15, color: '#10B981' } // green-500
             ];
 
-            // Update Chart
-            const datasets = looks.map(look => {
-                const dataPoints = labels.map(n => getProbAtLeastOne(DECK_SIZE, n, look.draws));
-                return {
-                    label: look.label,
-                    data: dataPoints,
-                    borderColor: look.color,
-                    borderWidth: 2.5,
-                    fill: false
-                };
-            });
+            if (dashChartInstance) {
+                // Update Chart
+                const datasets = looks.map(look => {
+                    const dataPoints = labels.map(n => getProbAtLeastOne(DECK_SIZE, n, look.draws));
+                    return {
+                        label: look.label,
+                        data: dataPoints,
+                        borderColor: look.color,
+                        borderWidth: 2.5,
+                        fill: false
+                    };
+                });
 
-            dashChartInstance.data.labels = labels;
-            dashChartInstance.data.datasets = datasets;
-            dashChartInstance.options.scales.x.title.text = t.dashHeaderN;
-            dashChartInstance.update();
+                dashChartInstance.data.labels = labels;
+                dashChartInstance.data.datasets = datasets;
+                dashChartInstance.options.scales.x.title.text = t.dashHeaderN;
+                dashChartInstance.update();
+            }
 
             // Update Table
             dashTable.innerHTML = '';
@@ -886,7 +896,7 @@
             dashTable.appendChild(thead);
 
             const tbody = document.createElement('tbody');
-            for (let n = 1; n <= MAX_INPUT; n++) {
+            for (let n = 0; n <= MAX_INPUT; n++) {
                 const prob3 = getProbAtLeastOne(DECK_SIZE, n, 3);
                 const prob5 = getProbAtLeastOne(DECK_SIZE, n, 5);
                 const prob10 = getProbAtLeastOne(DECK_SIZE, n, 10);
@@ -896,10 +906,10 @@
                 row.className = "hover:bg-gray-50";
                 row.innerHTML = `
                     <th class="p-2 bg-gray-50/50 border-r border-gray-100 text-gray-500 font-num font-medium text-xs sticky left-0 z-10">${n}</th>
-                    <td class="p-2 text-sm font-num ${getCellColor(prob3)}">${prob3.toFixed(1)}%</td>
-                    <td class="p-2 text-sm font-num ${getCellColor(prob5)}">${prob5.toFixed(1)}%</td>
-                    <td class="p-2 text-sm font-num ${getCellColor(prob10)}">${prob10.toFixed(1)}%</td>
-                    <td class="p-2 text-sm font-num ${getCellColor(prob15)}">${prob15.toFixed(1)}%</td>
+                    <td class="p-2 text-sm font-num ${getCellColor(prob3)}">${formatProbability(prob3).replace('<', '&lt;')}%</td>
+                    <td class="p-2 text-sm font-num ${getCellColor(prob5)}">${formatProbability(prob5).replace('<', '&lt;')}%</td>
+                    <td class="p-2 text-sm font-num ${getCellColor(prob10)}">${formatProbability(prob10).replace('<', '&lt;')}%</td>
+                    <td class="p-2 text-sm font-num ${getCellColor(prob15)}">${formatProbability(prob15).replace('<', '&lt;')}%</td>
                 `;
                 tbody.appendChild(row);
             }

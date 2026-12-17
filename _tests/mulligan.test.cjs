@@ -14,6 +14,7 @@ const page = Object.fromEntries([...pageIds, 'probScn3'].map(id => [id, {}]));
 runInNewContext([
     region('const DECK_SIZE', 'const i18n'),
     region('const factorialCache', '// --- Logic: Language Switcher'),
+    region('function calculateProb', '// UI Logic for v1'),
     region('function updateScenarios', '// Chart Logic for v1'),
 ].join('\n'), page);
 
@@ -74,4 +75,29 @@ test('日英ともにキープ条件と手札に加える範囲を明記する',
     assert.match(html, /Going second \(9 total\)/);
     assert.match(html, /shuffle all five cards back into the deck and draw five once more/);
     assert.match(html, /Cards gained from effects or Life are not counted/);
+});
+
+test('0〜50枚を扱え、入力の上限・下限と刻み幅が数値欄とスライダーで同じ', () => {
+    for (const id of ['targetCountDirectInput', 'targetCountSlider']) {
+        const field = html.match(new RegExp('<input[^>]*id="' + id + '"[^>]*>'))[0];
+        for (const attr of ['min="0"', 'max="50"', 'step="1"']) assert.ok(field.includes(attr));
+    }
+    page.updateScenarios(0);
+    assert.deepEqual(pageIds.map(id => page[id].textContent), ['0.0','0.0','0.0','0.0']);
+    page.updateScenarios(50);
+    assert.deepEqual(pageIds.map(id => page[id].textContent), ['100.0','100.0','100.0','100.0']);
+    assert.equal(page.calculateProb(50, 50, 50, 8, 'atLeast'), 100);
+    assert.equal(page.calculateProb(50, 50, 50, 8, 'exactly'), 0);
+    assert.equal(page.calculateProb(50, 0, 50, 1, 'atLeast'), 0);
+});
+
+test('極端に小さい正の確率と100%未満を、0%や100%と表示しない', () => {
+    const tiny = page.calculateProb(50, 25, 25, 25, 'exactly');
+    const nearCertain = page.calculateProb(50, 25, 25, 1, 'atLeast');
+    assert.ok(tiny > 0);
+    assert.ok(nearCertain < 100);
+    assert.equal(page.formatProbability(tiny), '<0.1');
+    assert.equal(page.formatProbability(nearCertain), '>99.9');
+    assert.equal(page.formatProbability(0), '0.0');
+    assert.equal(page.formatProbability(100), '100.0');
 });
