@@ -18,6 +18,8 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
     <style>
+        /* Keep interactive state hidden even if the CDN stylesheet is unavailable. */
+        .hidden, [hidden] { display: none !important; }
         body {
             font-family: 'Noto Sans JP', sans-serif;
             background-color: #F9FAFB; /* gray-50 */
